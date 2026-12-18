@@ -60,7 +60,8 @@ jobs:
           submodules: recursive
 
       - name: Configure
-        run: cmake -S . -B build -A Win32 -T ClangCL
+        # The SDK bundles an old glm whose CMakeLists is rejected by CMake 4 without this.
+        run: cmake -S . -B build -A Win32 -T ClangCL -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
       - name: Build
         run: cmake --build build --config Release --parallel
