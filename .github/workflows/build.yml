@@ -25,7 +25,7 @@ jobs:
         # 18.04 gives the oldest glibc, so the .so runs on the widest range of servers.
         ubuntu: ["18.04"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0 # build.sh counts commits for OMP_BUILD_VERSION
@@ -45,7 +45,7 @@ jobs:
           ./build.sh
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-x86
           path: docker/build/*.so
@@ -55,7 +55,7 @@ jobs:
     name: Windows (x86, ClangCL)
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -67,7 +67,7 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-x86
           path: build/Release/*.dll
@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
 
@@ -94,7 +94,7 @@ jobs:
           done
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: "*.zip"
           generate_release_notes: true
