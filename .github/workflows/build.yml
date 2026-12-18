@@ -1,0 +1,99 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Linux (Ubuntu ${{ matrix.ubuntu }}, x86)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 18.04 gives the oldest glibc, so the .so runs on the widest range of servers.
+        ubuntu: ["18.04"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0 # build.sh counts commits for OMP_BUILD_VERSION
+
+      - name: Prepare output directories
+        working-directory: docker
+        run: |
+          mkdir -p build conan
+          sudo chown 1000:1000 build conan
+
+      - name: Build in Docker
+        working-directory: docker
+        env:
+          UBUNTU_VERSION: ${{ matrix.ubuntu }}
+          CONFIG: Release
+        run: |
+          ./build.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86
+          path: docker/build/*.so
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows (x86, ClangCL)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake -S . -B build -A Win32 -T ClangCL
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86
+          path: build/Release/*.dll
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Package
+        run: |
+          cd dist
+          for d in */; do
+            d=${d%/}
+            zip -j "../${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME}-${d}.zip" "$d"/*
+          done
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.zip"
+          generate_release_notes: true
